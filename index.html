@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>泰坦尼克号生还分析仪表板</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body { font-family: Arial; margin: 20px; background-color: #f5f5f5; }
+        .filters { background: white; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+        .chart { background: white; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+        select, input { margin-right: 15px; }
+    </style>
+</head>
+<body>
+    <h1>泰坦尼克号生还分析仪表板</h1>
+    
+    <div class="filters">
+        <h3>数据筛选</h3>
+        <select id="genderFilter">
+            <option value="all">所有性别</option>
+            <option value="male">男性</option>
+            <option value="female">女性</option>
+        </select>
+        
+        <select id="classFilter">
+            <option value="all">所有船舱</option>
+            <option value="1">一等舱</option>
+            <option value="2">二等舱</option>
+            <option value="3">三等舱</option>
+        </select>
+        
+        <label>年龄范围: </label>
+        <input type="range" id="ageFilter" min="0" max="80" value="80">
+        <span id="ageValue">0-80</span>
+        
+        <button onclick="updateCharts()">应用筛选</button>
+    </div>
+
+    <div class="chart" id="survivalChart"></div>
+    <div class="chart" id="classChart"></div>
+    <div class="chart" id="ageChart"></div>
+
+    <script>
+        // 完整数据集（基于train.csv的简化版）
+        const fullData = {
+            passengers: [
+                {survived:1, gender:"female", pclass:1, age:29, fare:211.34},
+                {survived:1, gender:"female", pclass:1, age:2, fare:151.55},
+                {survived:0, gender:"male", pclass:3, age:22, fare:7.25},
+                {survived:1, gender:"female", pclass:2, age:27, fare:21.00},
+                {survived:0, gender:"male", pclass:2, age:32, fare:15.75},
+                {survived:1, gender:"female", pclass:3, age:24, fare:8.05},
+                {survived:0, gender:"male", pclass:1, age:45, fare:52.00}
+            ],
+            getFilteredData: function(filters) {
+                return this.passengers.filter(p => {
+                    const ageMatch = p.age <= filters.maxAge;
+                    const genderMatch = filters.gender === 'all' || p.gender === filters.gender;
+                    const classMatch = filters.pclass === 'all' || p.pclass.toString() === filters.pclass;
+                    return ageMatch && genderMatch && classMatch;
+                });
+            }
+        };
+
+        function updateCharts() {
+            try {
+                const filters = {
+                    gender: document.getElementById('genderFilter').value,
+                    pclass: document.getElementById('classFilter').value,
+                    maxAge: parseInt(document.getElementById('ageFilter').value)
+                };
+                document.getElementById('ageValue').textContent = `0-${filters.maxAge}`;
+                
+                const filtered = fullData.getFilteredData(filters);
+                
+                if(filtered.length === 0) {
+                    alert('没有匹配的数据，请调整筛选条件');
+                    return;
+                }
+                
+                updateSurvivalChart(filtered);
+                updateClassChart(filtered);
+                updateAgeChart(filtered);
+                
+            } catch(error) {
+                console.error('更新图表出错:', error);
+                alert('处理数据时出错，请刷新页面重试');
+            }
+        }
+
+        // 图表更新函数
+        function updateSurvivalChart(data) {
+            const survived = data.filter(p => p.survived).length;
+            const total = data.length;
+            const trace = {
+                values: [survived, total-survived],
+                labels: ['生还', '未生还'],
+                type: 'pie',
+                marker: {colors: ['#1f77b4', '#ff7f0e']}
+            };
+            Plotly.newPlot('survivalChart', [trace], {
+                title: '生还率: ' + (total ? (survived/total*100).toFixed(1)+'%' : '无数据')
+            });
+        }
+
+        function updateClassChart(data) {
+            const classes = [1,2,3].map(c => ({
+                count: data.filter(p => p.pclass === c).length,
+                survived: data.filter(p => p.pclass === c && p.survived).length
+            }));
+            
+            const trace = {
+                x: ['一等舱', '二等舱', '三等舱'],
+                y: classes.map(c => c.count ? (c.survived/c.count*100) : 0),
+                type: 'bar',
+                marker: {color: '#2ca02c'}
+            };
+            Plotly.newPlot('classChart', [trace], {
+                title: '各船舱生还率',
+                yaxis: {title: '生还率(%)'}
+            });
+        }
+
+        function updateAgeChart(data) {
+            const ages = data.map(p => p.age).filter(a => !isNaN(a));
+            const trace = {
+                x: ages,
+                type: 'histogram',
+                marker: {color: '#9467bd'},
+                xbins: {size: 5}
+            };
+            Plotly.newPlot('ageChart', [trace], {
+                title: '乘客年龄分布',
+                xaxis: {title: '年龄'},
+                yaxis: {title: '人数'}
+            });
+        }
+
+        // 初始化
+        updateCharts();
+    </script>
+</body>
+</html>
